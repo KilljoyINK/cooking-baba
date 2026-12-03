@@ -155,6 +155,22 @@ const star=(x,y,c)=>{R(c,x-1,y-5,3,11);R(c,x-5,y-1,11,3);R(c,x-3,y-3,7,7)};
 
 let ac;
 function beep(f=660,d=.08,type='square'){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=f;gn.gain.value=.05;o.connect(gn);gn.connect(ac.destination);o.start();gn.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d+.02)}catch(e){}}
+const SND={n:null,
+ start(kind){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();this.stop();
+  const len=ac.sampleRate*2,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const src=ac.createBufferSource();src.buffer=buf;src.loop=true;
+  const fire=ac.createBiquadFilter();fire.type='lowpass';fire.frequency.value=420;const fg=ac.createGain();fg.gain.value=0;
+  const siz=ac.createBiquadFilter();siz.type='bandpass';siz.frequency.value=kind==='pan'?4200:2600;siz.Q.value=.9;const sg=ac.createGain();sg.gain.value=0;
+  src.connect(fire);fire.connect(fg);fg.connect(ac.destination);src.connect(siz);siz.connect(sg);sg.connect(ac.destination);src.start();
+  this.n={src,fg,sg,kind,next:0}}catch(e){this.n=null}},
+ set(v,lo,hi,t){const n=this.n;if(!n||!ac)return;const now=ac.currentTime,f=clamp((v-lo)/(1-lo),0,1);
+  n.fg.gain.setTargetAtTime(.07*v,now,.08);
+  if(n.kind==='pan')n.sg.gain.setTargetAtTime(v>lo?(.025+.06*f)*(.5+.5*Math.random()):0,now,.02);
+  else{n.sg.gain.setTargetAtTime(v>hi?.035:0,now,.1);if(v>lo&&t>n.next){bloop();n.next=t+(.28-.2*f)*(.5+Math.random())}}},
+ stop(){const n=this.n;this.n=null;if(!n)return;try{const now=ac.currentTime;n.fg.gain.setTargetAtTime(0,now,.05);n.sg.gain.setTargetAtTime(0,now,.05);n.src.stop(now+.4)}catch(e){}}};
+function bloop(){try{const o=ac.createOscillator(),gn=ac.createGain(),now=ac.currentTime,f=170+Math.random()*280;o.type='sine';o.frequency.setValueAtTime(f,now);o.frequency.exponentialRampToValueAtTime(f*2.3,now+.07);
+ gn.gain.setValueAtTime(.0001,now);gn.gain.exponentialRampToValueAtTime(.07,now+.012);gn.gain.exponentialRampToValueAtTime(.0001,now+.1);o.connect(gn);gn.connect(ac.destination);o.start(now);o.stop(now+.12)}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)SND.stop()});
 const ding=s=>beep(s>=90?990:s>=50?660:220,.12);
 
 const TOP={
@@ -228,7 +244,7 @@ const ALL=[
 {id:'buna',name:'Buna',steps:[
  {k:'heat',t:'Roast the green beans',tip:'Hold A to roast them dark brown, not burnt!',v:'pan',raw:'#8fa860',ck:'#4a2a18'},
  {k:'stir',t:'Grind with the mukecha',tip:'Draw circles to grind the beans! (Or mash A.)',liq:'#4a2a18'},
- {k:'heat',t:'Boil the jebena',tip:'Hold A to keep the heat in the green!',v:'pot',liq:'#3a2210',item:'#5a3a22'},
+ {k:'heat',t:'Boil the jebena',tip:'Hold A to keep the heat in the green!',v:'jebena',liq:'#3a2210',item:'#5a3a22'},
  {k:'plate',t:'Pour the cups',tip:'Tap to set each cup and the popcorn on the tray!',d:'tray',tops:['cup','popcorn','cup','cup']}]}
 ];
 const REC=['genfo','tibs','firfir','shiro','gomen','kitfo','doro','buna'].map(id=>ALL.find(r=>r.id===id));
@@ -252,7 +268,7 @@ const D=()=>{const b=D0(),lv=rec?tierOf(rec):0,u=1+.13*lv,c=(b.lo+b.hi)/2,hw=(b.
   rots:b.rots+(lv>=2)+(lv>=4),lo:c-hw,hi:c+hw,vu:b.vu*(1+.1*lv),vd:b.vd*(1+.1*lv),psp:b.psp*u,pinc:b.pinc*u,amp:Math.min(46,b.amp*(1+.06*lv)),hb:b.hb-1.5*lv,ppen:b.ppen*(1+.1*lv)})};
 const D0=()=>easy?{csp:35,cinc:6,cpen:5,ksp:1.6,kinc:.4,kg:.12,ky:.25,rots:3,sT:14,sFast:6,lo:.42,hi:.86,vu:.38,vd:.24,psp:1,pinc:.15,amp:32,hb:6,ppen:3}
  :{csp:55,cinc:14,cpen:8,ksp:2.4,kinc:.9,kg:.07,ky:.17,rots:5,sT:10,sFast:4,lo:.55,hi:.78,vu:.5,vd:.35,psp:1.6,pinc:.3,amp:44,hb:0,ppen:4};
-function fin(m,s){if(m.done)return;m.done=true;m.score=clamp(Math.round(s),0,100);ding(m.score)}
+function fin(m,s){SND.stop();if(m.done)return;m.done=true;m.score=clamp(Math.round(s),0,100);ding(m.score)}
 function timebar(t,T){R('#3a2418',20,3,120,5);R('#e8463c',21,4,118*clamp(1-t/T,0,1),3)}
 
 function bg(){R('#f7e3b5',0,0,W,84);for(let x=0;x<W;x+=10)R('#ecd29b',x,0,1,84);for(let y=0;y<84;y+=10)R('#ecd29b',0,y,W,1);
@@ -300,9 +316,13 @@ stir(st){const P=D(),G=P.rots,T=P.sT,F=P.sFast;let tot=0,last=null,ang=0;
   const sx=80+Math.cos(ang)*18,sy=70+Math.sin(ang)*3;R('#c98b4f',sx-1,sy-36,3,36);R('#e2a95e',sx-1,sy-36,1,36);
   for(let k=0;k<G;k++)R(k<Math.floor(rot())?'#5fb34a':'#3a2418',80-G*4.5+k*9,12,6,6)}}},
 heat(st){const P=D(),lo=P.lo,hi=P.hi;let v=.2,inz=0,over=0;const T=7,goal=T-1.6;
- return{t:0,up(dt){this.t+=dt;v=clamp(v+(held?P.vu:-P.vd)*dt,0,1);if(v>=lo&&v<=hi)inz+=dt;else if(v>hi)over+=dt;if(this.t>=T)fin(this,Math.min(100,inz/goal*100))},
+ return{t:0,up(dt){if(!SND.n)SND.start(st.v==='pan'?'pan':'pot');this.t+=dt;v=clamp(v+(held?P.vu:-P.vd)*dt,0,1);SND.set(v,lo,hi,this.t);if(v>=lo&&v<=hi)inz+=dt;else if(v>hi)over+=dt;if(this.t>=T)fin(this,Math.min(100,inz/goal*100))},
  draw(){timebar(this.t,T);R('#333333',40,106,80,4);
-  if(st.v==='pot'){pot(st.liq,60);for(let i=0;i<7;i++)R(st.item,60+i*6,59+(i%2),4,2);
+  if(st.v==='jebena'&&PIC.buna&&PIC.buna.naturalWidth){const im=PIC.buna,k=.75,w=im.naturalWidth/S*k,h=im.naturalHeight/S*k,sh=v>lo?Math.round(Math.sin(this.t*40)*(v>hi?1.5:.7)*S)/S:0,x=80-w/2+sh,y=102-h;
+   g.imageSmoothingEnabled=true;g.drawImage(im,x,y,w,h);
+   if(v>lo)for(let k2=0;k2<4;k2++){const u=(this.t*1.4+k2/4)%1;R('rgba(255,255,255,'+(.8-u*.7)+')',x+3-u*8+Math.sin(u*9+k2)*2,y+h*.33-u*26,2+u*2,2+u*2)}
+   if(v>hi)for(let k2=0;k2<3;k2++){const u=(this.t+k2/3)%1;R('rgba(90,70,60,'+(.7-u*.6)+')',80-3+Math.sin(u*7+k2)*4,y-2-u*24,3+u*3,3+u*3)}}
+  else if(st.v==='pot'){pot(st.liq,60);for(let i=0;i<7;i++)R(st.item,60+i*6,59+(i%2),4,2);
    if(v>lo)for(let k=0;k<5;k++)R('#fff8ec',58+((k*37+Math.floor(this.t*9))%44),57-(k%2),1,1)}
   else{const c=over>1.5?'#2e1a10':mix(st.raw||'#b84a3a',st.ck||'#6b3a22',inz/goal);R('#2b2b2b',44,90,72,5);R('#2b2b2b',116,91,30,3);disc('#3a3a3a',80,89,30,2);for(let k=0;k<9;k++)R(c,56+k*5+(k%2),86+(k%3),4,3);R('#3f8f2e',62,86,3,1);R('#3f8f2e',90,87,3,1);if(v>lo)for(let k=0;k<4;k++)R('#fff8ec',58+((k*29+Math.floor(this.t*12))%44),83-(k%2)*2,1,1)}
   for(let k=0;k<6;k++){const h=v*14+Math.sin(this.t*20+k)*1.5+2;R('#e8463c',50+k*10,106-h,6,h);R('#f4c542',51+k*10,106-h*.55,4,h*.55)}
@@ -346,7 +366,7 @@ const LINE=s=>s>=90?'Perfect! Even Baba is impressed!':s>=70?'Yum, nice work!':s
 const MEDAL=s=>s>=90?['Gold','#f4c542','#fff1a8']:s>=70?['Silver','#c9d1d9','#f1f4f7']:s>=45?['Bronze','#c98b4f','#f0c08c']:['Ribbon','#e86a92','#ffc2d6'];
 
 let pg=0;
-function toTitle(anim){state='title';msg.className='card';const r=REC[sel],open=isOpen(sel),b=getBest(r.id),inf=INFO[r.id],isNew=NEW.has(r.id),lv=tierOf(r);NEW.delete(r.id);
+function toTitle(anim){SND.stop();state='title';msg.className='card';const r=REC[sel],open=isOpen(sel),b=getBest(r.id),inf=INFO[r.id],isNew=NEW.has(r.id),lv=tierOf(r);NEW.delete(r.id);
  const hint=unl<=3?'Score over 80 on Genfo, Beef Tibs and Firfir to unlock this card.':'Set a new high score over 80 on any open dish to unlock the next card'+(TIERS.find(t=>t>unl)-unl>1?'s':'')+'.';
  const pages=[
   `<h2>${r.name}${open?'':' <em>Locked</em>'}${isNew?' <em class="nw">New!</em>':''}</h2><p>Difficulty <span class="lvstars" aria-label="${lv+1} of ${TIERS.length}">${'★'.repeat(lv+1)}${'☆'.repeat(TIERS.length-lv-1)}</span></p><p>${inf.b}</p><p class="k">${open?(b?'Your best: '+b+' pts ('+(easy?'Easy':'Normal')+')':'Not cooked yet'):hint}</p>`,
